@@ -516,11 +516,15 @@
 	status = "okay";
 };
 
-/* USB3.0 Host controller, wired as USB 2.0 only */
+&combphy1 {
+	status = "okay";
+};
+
+/* USB 3.0 Host controller: USB2 PHY + combphy1 (SuperSpeed) */
 &usb_host1_xhci {
-	phys = <&usb2phy0_host>;
-	phy-names = "usb2-phy";
-	maximum-speed = "high-speed";
+	phys = <&usb2phy0_host>, <&combphy1 PHY_TYPE_USB3>;
+	phy-names = "usb2-phy", "usb3-phy";
+	maximum-speed = "super-speed";
 	status = "okay";
 };
 

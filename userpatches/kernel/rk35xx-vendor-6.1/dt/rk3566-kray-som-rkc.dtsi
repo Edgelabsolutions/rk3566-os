@@ -672,9 +672,8 @@
 	status = "okay";
 };
 
-/* USB3.0 Host wired as USB2.0 only */
+/* USB 3.0 Host: USB2 PHY + combphy1 (SuperSpeed) */
 &combphy1_usq {
-	rockchip,dis-u3otg1-port;
 	status = "okay";
 };
 
@@ -683,9 +682,9 @@
 };
 
 &usbhost_dwc3 {
-	phys = <&u2phy0_host>;
-	phy-names = "usb2-phy";
-	maximum-speed = "high-speed";
+	phys = <&u2phy0_host>, <&combphy1_usq PHY_TYPE_USB3>;
+	phy-names = "usb2-phy", "usb3-phy";
+	maximum-speed = "super-speed";
 	status = "okay";
 };
 
