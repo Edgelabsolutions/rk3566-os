@@ -74,6 +74,7 @@ Anything else is worth a closer look.
 - **HDMI**: picture on the monitor, console login works with a USB keyboard.
 - **UART**: kernel log and login on the serial console; the initramfs shell accepts input (boot with a wrong `rootdev` to reach it, only when the console or initramfs changed).
 - **WiFi**: `nmcli dev wifi connect "<SSID>" password "<password>"`, then `ping -I wlx… 1.1.1.1`.
+- **USB 3.0** (on a carrier that routes the SuperSpeed pairs): plug a USB 3.x device into the USB3 host port; `lsusb -t` shows it at 5000M, `dmesg` reports `new SuperSpeed USB device`, and a direct read (`dd if=/dev/sda of=/dev/null bs=4M count=200 iflag=direct`) runs well above 40 MB/s. A USB 2.0 device on that port runs at 480M as before.
 - **Reboot**: `sudo reboot` three times; a UHS-I card initialises in SDR104 every time (`new ultra high speed SDR104 SDXC card`), with no tuning or CRC errors (`dmesg | grep -i mmc`); `cat /sys/kernel/debug/mmc1/ios` shows 150000000 Hz and 1.80 V (mount debugfs first).
 - **Upgrade**: `sudo apt update && sudo apt upgrade -y && sudo reboot`; the board boots the same kernel (`uname -r`), `apt-mark showhold` still lists the kernel and DTB.
 - **Hailo-8** (when present), see [hailo.md](hailo.md): `hailortcli benchmark resnet_v1_18.hef`.

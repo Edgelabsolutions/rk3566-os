@@ -39,6 +39,7 @@ Two kernel branches are supported:
 | Hailo-8 (M.2), HailoRT 4.24.0 | ❔ built, not tested on hardware | ❔ built, not tested on hardware |
 | Cameras (CSI-2): IMX477 (RPi HQ) / IMX219 (Camera v2) / IMX708 (Camera Module 3) / OV5647 (Camera v1) / IMX296 (Global Shutter); third-party IMX327/IMX462, OV9281, OV7251, IMX378, IMX519, Arducam 64 MP, IMX283, IMX258, IMX335, IMX415, IMX290, OV2311, Mira220; manual lens focus (Camera Module 3, Arducam 16/64 MP); HDMI input via TC358743; AV (CVBS) input via ADV7282-M (see docs/camera.md) | ✅ IMX477: 2028x1520 at 30 fps, 4056x3040 at 10 fps; auto exposure and white balance (kray-cam-3a); ✅ IMX219: 1920x1080 at 30 fps, 3280x2464 at 21 fps, lens shading correction; ❔ the others not tested | ❌ no mainline ISP/CSI driver for RK3566 |
 | USB 2.0 host (hubs, RTL8153 Ethernet) | ✅ | ✅ |
+| USB 3.0 host (SuperSpeed, 5 Gbps) | ✅ 5000M, USB3 card reader 85 MB/s read (carrier must route the SuperSpeed pairs; on carriers without them the port runs as USB 2.0) | ❔ not tested |
 | USB WiFi RTL8821AU | ✅ `88XXau` | ✅ `rtw88_8821au` |
 | USB-C OTG (peripheral mode) | ❔ not tested | ✅ UDC `fcc00000.usb` |
 | HDMI (video) | ✅ | ✅ |
