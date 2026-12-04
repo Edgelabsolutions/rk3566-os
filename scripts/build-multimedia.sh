@@ -24,24 +24,30 @@ JOBS="$(nproc)"
 # shellcheck source=../userpatches/hardening/build-flags.sh
 . "${ROOT}/userpatches/hardening/build-flags.sh"
 
-# Pinned sources: repository, branch, commit.
-MPP_REPO=https://github.com/nyanmisaka/mpp;                MPP_BRANCH=jellyfin-mpp;        MPP_COMMIT=a9380ef333102ac318628f83b5f7a460d377749e
-RGA_REPO=https://github.com/nyanmisaka/rk-mirrors;         RGA_BRANCH=jellyfin-rga;        RGA_COMMIT=1d330cc28551943bed3380261a5a9c6fbd58ff53
-FFMPEG_REPO=https://github.com/nyanmisaka/ffmpeg-rockchip; FFMPEG_BRANCH=8.1;              FFMPEG_COMMIT=b187bf527644cb7b1ee924a019bfd24602da67eb
-GST_REPO=https://github.com/JeffyCN/mirrors;               GST_BRANCH=gstreamer-rockchip;  GST_COMMIT=a0d45af504099b4b82f3d3377019a63d357e7cef
+# Pinned sources: repository and commit. The branch is only a note of where to
+# look for updates: upstream rebases the branches, so fetch() uses the commit.
+MPP_REPO=https://github.com/nyanmisaka/mpp                 # jellyfin-mpp
+MPP_COMMIT=848b885f95587994a53216e435f650041a894e31
+RGA_REPO=https://github.com/nyanmisaka/rk-mirrors          # jellyfin-rga
+RGA_COMMIT=1d330cc28551943bed3380261a5a9c6fbd58ff53
+FFMPEG_REPO=https://github.com/nyanmisaka/ffmpeg-rockchip  # 8.1
+FFMPEG_COMMIT=3214b34b1ab3deebe0ffe071b8441943c2474798
+GST_REPO=https://github.com/JeffyCN/mirrors                # gstreamer-rockchip
+GST_COMMIT=a0d45af504099b4b82f3d3377019a63d357e7cef
 
 PKG_VERSION="${PKG_VERSION:-1.0~kray1}"
 
 log() { echo "==> $*"; }
 
-fetch() { # name repo branch commit
+fetch() { # name repo commit
 	local dir="${WORK}/src/$1"
-	if [[ ! -d "${dir}/.git" ]]; then
-		log "Fetching $1 ($3 @ $4)"
-		git -c advice.detachedHead=false clone -q --branch "$3" "$2" "${dir}"
+	[[ -d "${dir}/.git" ]] || git init -q "${dir}"
+	if ! git -C "${dir}" cat-file -e "$3^{commit}" 2>/dev/null; then
+		log "Fetching $1 ($3)"
+		git -C "${dir}" fetch -q --depth 1 "$2" "$3"
 	fi
-	git -C "${dir}" -c advice.detachedHead=false checkout -q "$4"
-	[[ "$(git -C "${dir}" rev-parse HEAD)" == "$4" ]] || { echo "$1: unexpected commit" >&2; exit 1; }
+	git -C "${dir}" -c advice.detachedHead=false checkout -q "$3"
+	[[ "$(git -C "${dir}" rev-parse HEAD)" == "$3" ]] || { echo "$1: unexpected commit" >&2; exit 1; }
 }
 
 make_sysroot() {
@@ -219,10 +225,10 @@ main() {
 	mkdir -p "${WORK}/src" "${WORK}/build" "${STAGE}" "${OUT}"
 	make_sysroot
 	write_cross_files
-	fetch mpp "${MPP_REPO}" "${MPP_BRANCH}" "${MPP_COMMIT}"
-	fetch rga "${RGA_REPO}" "${RGA_BRANCH}" "${RGA_COMMIT}"
-	fetch ffmpeg "${FFMPEG_REPO}" "${FFMPEG_BRANCH}" "${FFMPEG_COMMIT}"
-	fetch gst-rockchip "${GST_REPO}" "${GST_BRANCH}" "${GST_COMMIT}"
+	fetch mpp "${MPP_REPO}" "${MPP_COMMIT}"
+	fetch rga "${RGA_REPO}" "${RGA_COMMIT}"
+	fetch ffmpeg "${FFMPEG_REPO}" "${FFMPEG_COMMIT}"
+	fetch gst-rockchip "${GST_REPO}" "${GST_COMMIT}"
 
 	build_mpp
 	build_rga
