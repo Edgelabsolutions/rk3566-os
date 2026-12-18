@@ -208,6 +208,18 @@ function custom_kernel_config__kray_som_rkc_hardening() {
 	return 0
 }
 
+# Armbian reuses a cached base rootfs for a whole month and does not upgrade
+# it, so without this the image carries Debian packages as of the day the
+# cache was made, even when trixie-security has fixes (the 2026-12-13 images
+# still had openssl 3.5.9 and glibc 2.41-12+deb13u5). Upgrade before the board
+# packages are installed. Only the Debian repositories are enabled at this
+# point, so the Armbian kernel packages are not touched.
+function pre_customize_image__kray_som_rkc_debian_security_upgrade() {
+	display_alert "$BOARD" "Upgrading Debian packages (security fixes after the rootfs cache)" "info"
+	do_with_retries 3 chroot_sdcard_apt_get_update
+	do_with_retries 3 chroot_sdcard_apt_get upgrade
+}
+
 # The kernel and DTB packages carry this board's DTS and kernel options, but the
 # official Armbian apt repository ships packages with the same names without
 # them: an upgrade would drop rk3566-kray-som-rkc.dtb and leave the board
