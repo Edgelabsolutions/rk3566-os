@@ -198,8 +198,8 @@ Conflicts resolved by hand:
 Separate patches on top of 9002:
 
 - `9003-mali-valhall-list_count_nodes-is-in-6.1.191.patch`: 6.1.191 added `list_count_nodes()` to `<linux/list.h>`; the Mali Valhall compat header defined its own copy for every 6.1 kernel and failed to build. Its guard now stops at 6.1.191.
-- `9004-net-stmmac-do-not-clear-xstats-in-stmmac_open.patch`: the 6.1.191 backport of upstream 38cc3c6dcc09 ("net: stmmac: protect updates of 64-bit statistics counters") moved the interrupt counters to per-CPU `xstats.pcpu_stats`, allocated at probe. The 6.1.y `stmmac_open()` still clears all of `xstats`, which sets that pointer to NULL, and the first Ethernet DMA interrupt after the interface comes up panics in `u64_stats_inc()` (seen on the board at boot). Mainline removed this `memset()` in 133466c3bbe1; the patch does the same. Plain v6.1.191 and v6.1.192 have the same bug, so check for an upstream fix before dropping 9004 on the next stable update.
-- `9005-ext4-fix-NULL-folio-dereference-in-mballoc-on-6.1.y.patch`: 6.1.191 backported the ext4 mballoc folio conversion ("ext4: convert bd_bitmap_page to bd_bitmap_folio", "ext4: convert bd_buddy_page to bd_buddy_folio") with the `IS_ERR()` checks of newer kernels, but in 6.1 `__filemap_get_folio()` returns NULL, not an error pointer. When the ext4 buddy cache is evicted under memory pressure, the next block allocation dereferences NULL in `ext4_mb_load_buddy_gfp()`. A process writing a file then dies with SIGSEGV (seen as random segmentation faults in `apt`, `cmake`, `ld` on v1.29), and writeback in a kworker oopses the kernel. The patch checks for NULL and returns `-ENOMEM`, like the 6.1.y fix posted to linux-ext4 (lore: 20261102-ext4-ntfs3-null-folio-v1-1-4fd91ee23a4a@elliotjb.com). Plain v6.1.191 and v6.1.192 have the bug; drop 9005 when a 6.1.y release includes that fix.
+- `9004-net-stmmac-do-not-clear-xstats-in-stmmac_open.patch` (removed with 9006: 6.1.193 has the same fix): the 6.1.191 backport of upstream 38cc3c6dcc09 ("net: stmmac: protect updates of 64-bit statistics counters") moved the interrupt counters to per-CPU `xstats.pcpu_stats`, allocated at probe. The 6.1.y `stmmac_open()` still clears all of `xstats`, which sets that pointer to NULL, and the first Ethernet DMA interrupt after the interface comes up panics in `u64_stats_inc()` (seen on the board at boot). Mainline removed this `memset()` in 133466c3bbe1; the patch does the same. Plain v6.1.191 and v6.1.192 have the same bug, so check for an upstream fix before dropping 9004 on the next stable update.
+- `9005-ext4-fix-NULL-folio-dereference-in-mballoc-on-6.1.y.patch` (removed with 9006: 6.1.193 has the fix): 6.1.191 backported the ext4 mballoc folio conversion ("ext4: convert bd_bitmap_page to bd_bitmap_folio", "ext4: convert bd_buddy_page to bd_buddy_folio") with the `IS_ERR()` checks of newer kernels, but in 6.1 `__filemap_get_folio()` returns NULL, not an error pointer. When the ext4 buddy cache is evicted under memory pressure, the next block allocation dereferences NULL in `ext4_mb_load_buddy_gfp()`. A process writing a file then dies with SIGSEGV (seen as random segmentation faults in `apt`, `cmake`, `ld` on v1.29), and writeback in a kworker oopses the kernel. The patch checks for NULL and returns `-ENOMEM`, like the 6.1.y fix posted to linux-ext4 (lore: 20261102-ext4-ntfs3-null-folio-v1-1-4fd91ee23a4a@elliotjb.com). Plain v6.1.191 and v6.1.192 have the bug; drop 9005 when a 6.1.y release includes that fix.
 
 Lesson from 9004 and 9005: stable 6.1.y backports of code written for newer kernels can rely on newer API behaviour. Before a release, run the board under memory pressure as well, for example the ext4 reproducer below (write files while dropping the page cache), not only boot and network checks.
 
@@ -212,3 +212,29 @@ for w in 1 2 3 4; do ( i=0; while [ $SECONDS -lt $end ]; do
   rm -f $D/f$w-$((i-20)); i=$((i+1)); done ) & done
 wait; rm -rf $D; dmesg | grep -cE 'Oops|Unable to handle'
 ```
+
+# Follow-up: 6.1.193 and 6.1.194
+
+`userpatches/kernel/rk35xx-vendor-6.1/9006-linux-stable-6.1.192-to-6.1.194.patch` is `git diff v6.1.192 v6.1.194` applied three-way (`git apply --3way`) to the tree as built after 9000-9003, with 9004 and 9005 removed first: 6.1.193 contains both fixes ("net: stmmac: don't clear network statistics in .ndo_open()", "ext4: fix NULL folio dereference in mballoc"). Main reason: about 860 CVE fixes in compiled code (kernel CNA data, 2026-12-10), 131 of them in core networking. 2,819 files changed upstream, 115 of them are also changed by Rockchip; 22 conflicted.
+
+Rockchip version kept (upstream change left out):
+
+- `arch/arm64/boot/dts/rockchip/*`: 6.1.193 renamed `rk356x.dtsi` to `rk356x-base.dtsi`, added `rk3566-base.dtsi` and per-variant CPU and GPU OPP voltages. The board device tree builds on the Rockchip `rk3566.dtsi`, so all Rockchip device trees stay as they were.
+- `drivers/gpu/drm/rockchip/dw_hdmi-rockchip.c` (bfa9cf525, resume in the early PM phase): the Rockchip driver has its own suspend and resume with HPD GPIO handling.
+- `drivers/nvmem/rockchip-otp.c` (serialized reads, clocks in the main struct), `drivers/phy/rockchip/phy-rockchip-snps-pcie3.c` (longer SRAM init timeout, RK3568/RK3588 PHY): the Rockchip drivers are different implementations.
+- `drivers/media/i2c/ov8856.c` (debug message), `sound/soc/codecs/es8316.c` (resume returns the cache sync error): the Rockchip drivers differ; neither change is a security fix.
+- `amdgpu_device.c`, `ov5648.c`, `ov8865.c`, `rtc-s35390a.c`: not built for this board.
+
+Merged by hand:
+
+- `drivers/irqchip/irq-gic-v3-its.c`: upstream moved all ITS table allocations into `its_alloc_pages_node()` and a pool for small ITTs (`itt_alloc_pool()`). Rockchip forced `GFP_DMA32` at each allocation because the RK3566/RK3568 ITS can only address the first 4 GiB. Upstream code taken; `its_alloc_pages_node()` now adds `GFP_DMA32` on RK3566/RK3567/RK3568, which covers every ITS allocation including the ITT pool. The Rockchip shareability changes are unchanged. PCIe MSIs (Hailo-8) depend on this.
+- `include/linux/usb/quirks.h`: Rockchip uses `BIT(19)` for `USB_QUIRK_AUTO_SUSPEND`, and 6.1.193 added `USB_QUIRK_WINDOWS_CONFIG_REQ_SIZE` as `BIT(19)` too. The upstream quirk is `BIT(20)` here.
+- `drivers/media/usb/uvc/uvc_driver.c`: Rockchip's check of `USB_QUIRK_AUTO_SUSPEND` combined with upstream's `UVC_QUIRK_DISABLE_AUTOSUSPEND`.
+- `drivers/pci/controller/pcie-rockchip-host.c` (2a9e91e0c, no 5.0 GT/s retraining; RK3399 controller): upstream change taken, the Rockchip DMA code kept. Keeping the old retraining block failed to build, because 6.1.193 also removed `PCIE_LINK_IS_GEN2`.
+- `drivers/gpio/gpio-rockchip.c` (1e0ca7086, debounce arithmetic): Rockchip already used 64-bit arithmetic; upstream's fix for the divider underflow at 0 added.
+- `drivers/iommu/rockchip-iommu.c` (38860c380, clear stale page faults before stall): upstream loop added before the Rockchip `read_wa` label, so banks that cannot be read are skipped.
+- `drivers/net/wireless/realtek/rtw89/fw.c` (af2cb3821, firmware section count): the tree has the newer rtw89 header parser with dynamic headers; upstream's section count and length checks added to it.
+- `drivers/gpu/drm/bridge/analogix/analogix_dp_core.c`, `sound/core/info.c`: upstream taken, Rockchip variables kept; the leftover `mutex_unlock()` next to upstream's `guard(mutex)` removed (it would have unlocked twice).
+
+Checked after the merge: in the other 93 files changed by both Rockchip and upstream, the Rockchip changes are identical before and after (in `drivers/usb/dwc3/gadget.c` upstream now makes the same change Rockchip had). No function mixes `guard()` with a manual unlock of the same lock.
+

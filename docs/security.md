@@ -159,4 +159,4 @@ The mainline kernel uses only PSCI and SCMI, which TF-A implements. Its video de
 
 ## Updates
 
-Images are built with the Debian packages that are current at build time. Nothing is updated automatically. Run `apt update && apt upgrade` for Debian security fixes; see [System updates](../README.md#system-updates) for the kernel packages, which are held.
+Images are built with the Debian packages that are current at build time: the build runs `apt-get upgrade` (including `trixie-security`) on top of Armbian's cached base system, which Armbian itself refreshes only once a month. Nothing is updated automatically. Run `apt update && apt upgrade` for Debian security fixes; see [System updates](../README.md#system-updates) for the kernel packages, which are held.

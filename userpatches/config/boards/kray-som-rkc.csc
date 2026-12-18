@@ -76,11 +76,12 @@ function pre_config_uboot_target__kray_som_rkc_pin_rkbin_blobs() {
 }
 
 # Vendor kernel from the Rockchip SDK rkr7.2 release (6.1.172) instead of rkr5.1,
-# brought up to upstream stable 6.1.192 by
+# brought up to upstream stable 6.1.194 by
 # userpatches/kernel/rk35xx-vendor-6.1/9000-linux-stable-6.1.172-to-6.1.189.patch
 # (merge and conflict resolutions: docs/kernel-stable-6.1.189-merge.md) and
 # 9001-linux-stable-6.1.189-to-6.1.190.patch (applies without conflicts) and
-# 9002-linux-stable-6.1.190-to-6.1.192.patch (merge notes in the same document),
+# 9002-linux-stable-6.1.190-to-6.1.192.patch and
+# 9006-linux-stable-6.1.192-to-6.1.194.patch (merge notes in the same document),
 # as in Armbian main (armbian/build 81e8624). The matching kernel config is in
 # userpatches/config/kernel/linux-rk35xx-vendor.config. The Unisoc uwe5622 WiFi
 # driver that Armbian v26.5.1 injects does not link against rkr7.2 (the board
@@ -103,10 +104,10 @@ function post_family_config__kray_som_rkc_vendor_rkr72() {
 # fd714986e4e4); userpatches/kernel/archive/rockchip64-6.18/media-0007z-*.patch
 # applies Armbian's fix for its VeriSilicon IOMMU patch (armbian/build
 # db9f6c5120) on top of it. Move the tag on when a new release is tested
-# (6.18.62: security update).
+# (6.18.67: security update).
 function post_family_config__kray_som_rkc_current_kernel_pin() {
 	[[ "${BRANCH}" == "current" ]] || return 0
-	declare -g KERNELBRANCH="tag:v6.18.62"
+	declare -g KERNELBRANCH="tag:v6.18.67"
 	display_alert "$BOARD" "Using mainline kernel ${KERNELBRANCH}" "info"
 }
 
@@ -205,6 +206,18 @@ function custom_kernel_config__kray_som_rkc_hardening() {
 	kernel_config_modifying_hashes+=("LSM=${lsm}")
 	[[ -f .config ]] && ./scripts/config --set-str LSM "${lsm}"
 	return 0
+}
+
+# Armbian reuses a cached base rootfs for a whole month and does not upgrade
+# it, so without this the image carries Debian packages as of the day the
+# cache was made, even when trixie-security has fixes (the 2026-12-13 images
+# still had openssl 3.5.9 and glibc 2.41-12+deb13u5). Upgrade before the board
+# packages are installed. Only the Debian repositories are enabled at this
+# point, so the Armbian kernel packages are not touched.
+function pre_customize_image__kray_som_rkc_debian_security_upgrade() {
+	display_alert "$BOARD" "Upgrading Debian packages (security fixes after the rootfs cache)" "info"
+	do_with_retries 3 chroot_sdcard_apt_get_update
+	do_with_retries 3 chroot_sdcard_apt_get upgrade
 }
 
 # The kernel and DTB packages carry this board's DTS and kernel options, but the
